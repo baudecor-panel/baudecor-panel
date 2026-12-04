@@ -562,8 +562,12 @@ export default function SalesPage() {
 
     try {
       const product = findProductByName(sale.product_name);
+      // İptal edilen satışın stoğu iptal anında zaten geri eklendi; tekrar eklenmemeli
+      const alreadyCancelled =
+        sale.delivery_status === "İptal / Cancelled" ||
+        sale.shipment_status === "İptal / Cancelled";
 
-      if (product) {
+      if (product && !alreadyCancelled) {
         await updateStockMovementLog({
           product,
           movementType: "Sale Delete Return / Satış Silme İade",

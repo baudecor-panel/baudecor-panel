@@ -5,6 +5,7 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import PeriodPicker from "@/components/PeriodPicker";
 import { isOperatingExpense } from "@/lib/expenses";
+import { computeKasaBalance, KasaEntry } from "@/lib/kasa";
 import {
   buildBuckets,
   defaultSelection,
@@ -56,13 +57,6 @@ type Expense = {
   created_at: string;
 };
 
-type KasaEntry = {
-  id: string;
-  amount: number;
-  type: "opening_balance" | "manual_in" | "manual_out";
-  created_at: string;
-};
-
 const PAID = "Ödendi / Paid";
 const DELIVERED = "Teslim Edildi / Delivered";
 const CANCELLED = "İptal / Cancelled";
@@ -72,6 +66,9 @@ const eur = (n: number) =>
 const qty = (n: number) => n.toLocaleString("de-DE", { maximumFractionDigits: 2 });
 const orderKey = (s: Sale) => s.order_id || `fallback_${s.id}`;
 const saleDate = (s: Sale) => parseDate(s.sale_date || s.created_at);
+// İptal ve iade edilen satışlar ciroya ve kâra girmez
+const countsAsSale = (s: Sale) =>
+  s.delivery_status !== "İptal / Cancelled" && s.delivery_status !== "İade Edildi / Returned";
 
 export default function DashboardPage() {
   const [sales, setSales] = useState<Sale[]>([]);
@@ -122,7 +119,7 @@ export default function DashboardPage() {
   const prev = useMemo(() => previousRange(period), [period]);
 
   const periodSales = useMemo(
-    () => sales.filter((s) => inRange(saleDate(s), period)),
+    () => sales.filter((s) => countsAsSale(s) && inRange(saleDate(s), period)),
     [sales, period]
   );
 
@@ -134,7 +131,7 @@ export default function DashboardPage() {
   const prevRevenue = useMemo(
     () =>
       sales
-        .filter((s) => inRange(saleDate(s), prev))
+        .filter((s) => countsAsSale(s) && inRange(saleDate(s), prev))
         .reduce((sum, s) => sum + Number(s.total || 0), 0),
     [sales, prev]
   );
@@ -163,26 +160,10 @@ export default function DashboardPage() {
   const orderCount = useMemo(() => new Set(periodSales.map(orderKey)).size, [periodSales]);
 
   // Güncel durumlar: seçili dönemden bağımsız
-  const kasaBalance = useMemo(() => {
-    const latestOpening = kasaEntries.find((e) => e.type === "opening_balance");
-    if (!latestOpening) return null;
-
-    const cutoff = latestOpening.created_at;
-    const salesIncome = sales
-      .filter((s) => s.payment_status === PAID && s.created_at && s.created_at >= cutoff)
-      .reduce((sum, s) => sum + Number(s.total || 0), 0);
-    const expensesTotal = expenses
-      .filter((e) => e.created_at >= cutoff)
-      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
-    const manualIn = kasaEntries
-      .filter((e) => e.type === "manual_in" && e.created_at >= cutoff)
-      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
-    const manualOut = kasaEntries
-      .filter((e) => e.type === "manual_out" && e.created_at >= cutoff)
-      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
-
-    return Number(latestOpening.amount) + salesIncome - expensesTotal + manualIn - manualOut;
-  }, [kasaEntries, sales, expenses]);
+  const kasaBalance = useMemo(
+    () => computeKasaBalance(kasaEntries, sales, expenses),
+    [kasaEntries, sales, expenses]
+  );
 
   const unpaid = useMemo(() => {
     const rows = sales.filter((s) => s.payment_status !== PAID && s.delivery_status !== CANCELLED);

@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { isOperatingExpense } from "@/lib/expenses";
+import { computeKasaBalance, KasaEntry } from "@/lib/kasa";
 
 type Sale = {
   id: string;
@@ -75,6 +77,7 @@ export default function MobilePage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [groups, setGroups] = useState<ProductGroup[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [kasaEntries, setKasaEntries] = useState<KasaEntry[]>([]);
   const [aiAlerts, setAiAlerts] = useState<AlertItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<TabType>("home");
@@ -101,6 +104,7 @@ export default function MobilePage() {
       { data: productData },
       { data: groupData },
       { data: expenseData },
+      { data: kasaData },
     ] = await Promise.all([
       supabase
         .from("sales")
@@ -118,11 +122,13 @@ export default function MobilePage() {
         .order("name"),
       supabase.from("product_groups").select("id,name").order("name"),
       supabase.from("expenses").select("id,type,amount,note,created_at").order("created_at", { ascending: false }),
+      supabase.from("kasa_entries").select("id,amount,type,created_at").order("created_at", { ascending: false }),
     ]);
 
     setSales((salesData || []) as Sale[]);
     setDispatches((dispatchData || []) as Dispatch[]);
     setExpenses((expenseData || []) as Expense[]);
+    setKasaEntries((kasaData || []) as KasaEntry[]);
     setGroups((groupData || []) as ProductGroup[]);
     setProducts(
       ((productData || []) as any[]).map((p) => ({
@@ -170,7 +176,15 @@ export default function MobilePage() {
 
   const revenue = filteredSales.reduce((s, x) => s + (x.total || 0), 0);
   const profit = filteredSales.reduce((s, x) => s + (x.profit || 0), 0);
-  const expenseTotal = filteredExpenses.reduce((s, x) => s + (x.amount || 0), 0);
+  // Mal alımı net kâra girmez (maliyet satışta düşülüyor) — masaüstü dashboard ile aynı
+  const expenseTotal = filteredExpenses
+    .filter((x) => isOperatingExpense(x.type))
+    .reduce((s, x) => s + (x.amount || 0), 0);
+  const netProfit = profit - expenseTotal;
+  const kasaBalance = useMemo(
+    () => computeKasaBalance(kasaEntries, sales, expenses),
+    [kasaEntries, sales, expenses]
+  );
   const unpaidCount = filteredSales.filter((s) => s.payment_status === "Ödenmedi / Unpaid").length;
   const lowStockCount = products.filter(
     (p) => p.is_active !== false && (p.stock ?? 0) <= (p.minimum_stock ?? 0)
@@ -279,10 +293,22 @@ export default function MobilePage() {
             {/* HOME */}
             {tab === "home" && (
               <div className="space-y-4">
+                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/30 px-4 py-3">
+                  <p className="text-[10px] uppercase tracking-wide text-emerald-300/80">Kasa · güncel bakiye</p>
+                  <p className={`mt-1 text-3xl font-bold ${kasaBalance !== null && kasaBalance < 0 ? "text-red-400" : "text-emerald-300"}`}>
+                    {kasaBalance === null
+                      ? "—"
+                      : "€" + kasaBalance.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {kasaBalance === null ? "Açılış bakiyesi girilmedi" : "Nakit + banka · dönemden bağımsız"}
+                  </p>
+                </div>
+
                 <div className="grid grid-cols-2 gap-3">
                   <StatCard label="Satış" value={String(filteredSales.length)} sub="adet" color="text-white" />
                   <StatCard label="Ciro" value={`€${revenue.toFixed(0)}`} sub="gelir" color="text-emerald-400" />
-                  <StatCard label="Kâr" value={`€${profit.toFixed(0)}`} sub="net" color="text-blue-400" />
+                  <StatCard label="Net Kâr" value={`€${netProfit.toFixed(0)}`} sub="giderler düşülmüş" color={netProfit < 0 ? "text-red-400" : "text-blue-400"} />
                   <StatCard label="Gider" value={`€${expenseTotal.toFixed(0)}`} sub="harcama" color="text-red-400" />
                   <StatCard label="Sevkiyat" value={String(dispatches.length)} sub="bekliyor" color="text-orange-400" />
                   <StatCard label="Düşük Stok" value={String(lowStockCount)} sub="ürün" color={lowStockCount > 0 ? "text-yellow-400" : "text-slate-400"} />
