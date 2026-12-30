@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { supabase } from "../../../lib/supabase";
+import { fetchAll } from "@/lib/fetchAll";
 import * as XLSX from "xlsx";
 
 type Row = {
@@ -64,12 +65,14 @@ export default function CompletedSalesPage() {
   async function fetchRows() {
     setLoading(true);
 
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() =>
+        supabase
       .from("sales")
       .select("id, order_id, customer_id, customer_name, customer_phone, customer_address, product_name, quantity, unit_price, discount, final_unit_price, total, city, sale_date, shipment_date, shipment_status, delivery_status, payment_status, payment_method, commission_rate, commission_amount, assigned_vehicle, assigned_courier, employee, note, created_at")
       .eq("delivery_status", "Teslim Edildi / Delivered")
       .eq("payment_status", "Ödendi / Paid")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }).order("id")
+      );
 
     if (error) {
       alert("Greška / Hata: " + error.message);

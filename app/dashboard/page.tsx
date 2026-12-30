@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+import { fetchAll } from "@/lib/fetchAll";
 import PeriodPicker from "@/components/PeriodPicker";
 import { isOperatingExpense } from "@/lib/expenses";
 import { computeKasaBalance, KasaEntry } from "@/lib/kasa";
@@ -87,13 +88,17 @@ export default function DashboardPage() {
       { data: expenseData },
       { data: kasaData },
     ] = await Promise.all([
-      supabase
+      fetchAll(() =>
+        supabase
         .from("sales")
         .select(
           "id, order_id, sale_date, created_at, total, quantity, profit, product_name, customer_name, city, delivery_status, payment_status, assigned_courier"
-        ),
+        ).order("id")
+      ),
       supabase.from("products").select("id, name, stock, minimum_stock, is_active, unit"),
-      supabase.from("expenses").select("type, amount, created_at"),
+      fetchAll(() =>
+        supabase.from("expenses").select("type, amount, created_at").order("id")
+      ),
       supabase
         .from("kasa_entries")
         .select("id, amount, type, created_at")

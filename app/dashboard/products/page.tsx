@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { fetchAll } from "@/lib/fetchAll";
 import * as XLSX from "xlsx";
 
 type ProductGroupRelation =
@@ -191,7 +192,9 @@ export default function ProductsPage() {
           "id, name, price, cost, stock, opening_stock, minimum_stock, is_active, group_id, default_supplier_id, parent_product_id, accessory_type, unit, product_groups(name)"
         )
         .order("name", { ascending: true }),
-      supabase.from("stock_movements").select("product_id, quantity, created_at"),
+      fetchAll(() =>
+        supabase.from("stock_movements").select("product_id, quantity, created_at").order("id")
+      ),
     ]);
 
     if (productError) {

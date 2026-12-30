@@ -1,3 +1,4 @@
+import { fetchAll } from "@/lib/fetchAll";
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
@@ -73,14 +74,26 @@ async function fetchContext(bypassForToday = false) {
     { data: stockMovements },
     { data: productGroups },
   ] = await Promise.all([
-    supabase.from("sales").select("id, order_id, total, profit, quantity, product_name, customer_name, city, delivery_status, payment_method, payment_status, commission_amount, created_at, sale_date, shipment_date, discount, final_unit_price").order("created_at", { ascending: false }),
-    supabase.from("sales").select("total, profit, quantity, product_name, customer_name, city, delivery_status, payment_method").gte("created_at", thisMonthStart),
-    supabase.from("sales").select("total, profit, quantity, product_name, customer_name").gte("created_at", lastMonthStart).lte("created_at", lastMonthEnd),
+    fetchAll(() =>
+        supabase.from("sales").select("id, order_id, total, profit, quantity, product_name, customer_name, city, delivery_status, payment_method, payment_status, commission_amount, created_at, sale_date, shipment_date, discount, final_unit_price").order("created_at", { ascending: false }).order("id")
+      ),
+    fetchAll(() =>
+        supabase.from("sales").select("total, profit, quantity, product_name, customer_name, city, delivery_status, payment_method").gte("created_at", thisMonthStart).order("id")
+      ),
+    fetchAll(() =>
+        supabase.from("sales").select("total, profit, quantity, product_name, customer_name").gte("created_at", lastMonthStart).lte("created_at", lastMonthEnd).order("id")
+      ),
     supabase.from("products").select("name, stock, minimum_stock, price, cost, is_active, group_id"),
-    supabase.from("expenses").select("type, amount, note, created_at").order("created_at", { ascending: false }),
-    supabase.from("customers").select("id, name, city, phone, email, address, created_at").order("created_at", { ascending: false }),
+    fetchAll(() =>
+        supabase.from("expenses").select("type, amount, note, created_at").order("created_at", { ascending: false }).order("id")
+      ),
+    fetchAll(() =>
+        supabase.from("customers").select("id, name, city, phone, email, address, created_at").order("created_at", { ascending: false }).order("id")
+      ),
     supabase.from("suppliers").select("id, name, contact_name, city, country, phone, email, note"),
-    supabase.from("stock_movements").select("product_name, movement_type, quantity, note, created_at").order("created_at", { ascending: false }),
+    fetchAll(() =>
+        supabase.from("stock_movements").select("product_name, movement_type, quantity, note, created_at").order("created_at", { ascending: false }).order("id")
+      ),
     supabase.from("product_groups").select("id, name"),
   ]);
 

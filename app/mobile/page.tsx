@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { fetchAll } from "@/lib/fetchAll";
 import { isOperatingExpense } from "@/lib/expenses";
 import { computeKasaBalance, KasaEntry } from "@/lib/kasa";
 
@@ -106,22 +107,28 @@ export default function MobilePage() {
       { data: expenseData },
       { data: kasaData },
     ] = await Promise.all([
-      supabase
+      fetchAll(() =>
+        supabase
         .from("sales")
         .select("id,customer_name,product_name,total,profit,sale_date,created_at,delivery_status,payment_status,city")
-        .order("created_at", { ascending: false }),
-      supabase
+        .order("created_at", { ascending: false }).order("id")
+      ),
+      fetchAll(() =>
+        supabase
         .from("sales")
         .select("id,customer_name,product_name,city,delivery_method,assigned_vehicle,assigned_courier,shipment_date,delivery_status")
         .or("delivery_status.is.null,delivery_status.neq.Teslim Edildi / Delivered")
         .or("delivery_status.is.null,delivery_status.neq.İade Edildi / Returned")
-        .order("created_at", { ascending: false }),
+        .order("created_at", { ascending: false }).order("id")
+      ),
       supabase
         .from("products")
         .select("id,name,price,cost,stock,minimum_stock,is_active,group_id,product_groups(name)")
         .order("name"),
       supabase.from("product_groups").select("id,name").order("name"),
-      supabase.from("expenses").select("id,type,amount,note,created_at").order("created_at", { ascending: false }),
+      fetchAll(() =>
+        supabase.from("expenses").select("id,type,amount,note,created_at").order("created_at", { ascending: false }).order("id")
+      ),
       supabase.from("kasa_entries").select("id,amount,type,created_at").order("created_at", { ascending: false }),
     ]);
 

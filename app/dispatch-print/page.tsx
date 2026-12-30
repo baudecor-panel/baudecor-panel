@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "../../lib/supabase";
+import { fetchAll } from "@/lib/fetchAll";
 
 type DispatchRow = {
   id: string;
@@ -67,10 +68,12 @@ function DispatchPrintContent() {
   async function fetchRows() {
     setLoading(true);
 
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() =>
+        supabase
       .from("sales")
       .select("*")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }).order("id")
+      );
 
     if (error) {
       console.error(error);

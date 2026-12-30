@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { supabase } from "@/lib/supabase";
+import { fetchAll } from "@/lib/fetchAll";
 
 type ProductGroupRelation =
   | {
@@ -280,10 +281,12 @@ export default function SalesPage() {
   }
 
   async function fetchCustomers() {
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() =>
+        supabase
       .from("customers")
       .select("id, name, phone, address, city, latitude, longitude, note, created_at")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }).order("id")
+      );
 
     if (error) {
       showToast("Kupci nijesu učitani / Müşteriler alınamadı", "error");
@@ -296,10 +299,12 @@ export default function SalesPage() {
   async function fetchSales() {
     setLoadingSales(true);
 
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() =>
+        supabase
       .from("sales")
       .select("id, order_id, sale_date, product_name, quantity, unit_price, discount, final_unit_price, total, unit_cost, total_cost, profit, customer_id, group_id, customer_name, customer_phone, customer_address, employee, city, latitude, longitude, payment_status, payment_method, commission_rate, commission_amount, delivery_status, shipment_date, shipment_status, route_order, loading_order, shipment_note, note, created_at")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }).order("id")
+      );
 
     if (error) {
       setLoadingSales(false);

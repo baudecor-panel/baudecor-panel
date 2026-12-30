@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../lib/supabase";
+import { fetchAll } from "@/lib/fetchAll";
 import * as XLSX from "xlsx";
 import { EXPENSE_TYPES, isOperatingExpense, PURCHASE_EXPENSE_TYPE } from "../../../lib/expenses";
 import PeriodPicker from "../../../components/PeriodPicker";
@@ -35,10 +36,12 @@ export default function ExpensesPage() {
   async function fetchExpenses() {
     setLoading(true);
 
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() =>
+        supabase
       .from("expenses")
       .select("id, type, amount, note, created_at")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }).order("id")
+      );
 
     if (error) {
       alert("Troškovi nijesu učitani / Giderler alınamadı: " + error.message);

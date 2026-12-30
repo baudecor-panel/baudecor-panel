@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../../../lib/supabase";
+import { fetchAll } from "@/lib/fetchAll";
 
 type Customer = {
   id: string;
@@ -90,10 +91,12 @@ export default function CustomersPage() {
   }
 
   async function fetchCustomers() {
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() =>
+        supabase
       .from("customers")
       .select("id, name, phone, address, city, latitude, longitude, note, created_at")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }).order("id")
+      );
 
     if (error) {
       alert("Kupci nijesu učitani / Müşteriler alınamadı");
@@ -104,10 +107,12 @@ export default function CustomersPage() {
   }
 
   async function fetchSales() {
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() =>
+        supabase
       .from("sales")
       .select("id, customer_id, order_id, customer_name, customer_phone, customer_address, city, created_at, shipment_date, product_name, quantity, unit_price, final_unit_price, total, delivery_status, shipment_status, delivery_method")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false }).order("id")
+      );
 
     if (error) {
       alert("Zapisi prodaje nijesu učitani / Satış kayıtları alınamadı");

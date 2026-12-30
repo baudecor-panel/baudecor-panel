@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { fetchAll as fetchAllRows } from "@/lib/fetchAll";
 
 type KasaEntry = {
   id: string;
@@ -71,11 +72,15 @@ export default function KasaPage() {
           .from("kasa_entries")
           .select("*")
           .order("created_at", { ascending: false }),
+        fetchAllRows(() =>
         supabase
           .from("sales")
           .select("id, total, created_at")
-          .eq("payment_status", "Ödendi / Paid"),
-        supabase.from("expenses").select("id, amount, created_at"),
+          .eq("payment_status", "Ödendi / Paid").order("id")
+      ),
+        fetchAllRows(() =>
+        supabase.from("expenses").select("id, amount, created_at").order("id")
+      ),
       ]);
 
     setEntries((entriesData || []) as KasaEntry[]);

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { fetchAll } from "@/lib/fetchAll";
 import * as XLSX from "xlsx";
 import PeriodPicker from "@/components/PeriodPicker";
 import { isOperatingExpense } from "@/lib/expenses";
@@ -145,17 +146,21 @@ export default function ReportsPage() {
       { data: productData, error: productError },
       { data: expenseData },
     ] = await Promise.all([
-      supabase
+      fetchAll(() =>
+        supabase
         .from("sales")
         .select(
           "id, order_id, sale_date, created_at, total, quantity, profit, product_name, customer_name, city, delivery_status, payment_status, payment_method, commission_amount, assigned_courier"
-        ),
+        ).order("id")
+      ),
       supabase
         .from("products")
         .select("id, name, cost, price, stock, minimum_stock, is_active"),
-      supabase
+      fetchAll(() =>
+        supabase
         .from("expenses")
-        .select("type, amount, created_at"),
+        .select("type, amount, created_at").order("id")
+      ),
     ]);
 
     if (salesError) {
